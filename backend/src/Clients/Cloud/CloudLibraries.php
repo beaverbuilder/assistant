@@ -23,6 +23,11 @@ class CloudLibraries {
 	public function create_item( $library_id, $data ) {
 		$remaining = $this->convert_media_to_chunks( $data );
 		$result = $this->client->post( "/libraries/$library_id/library-items", $data );
+
+		if ( ! isset( $result->id ) ) {
+			return $this->error_response( $result );
+		}
+
 		$this->upload_remaining_media_chunks( $result->id, $remaining );
 		return $result;
 	}
@@ -34,8 +39,34 @@ class CloudLibraries {
 		$data['_method'] = 'PUT';
 		$remaining = $this->convert_media_to_chunks( $data );
 		$result = $this->client->post( "/library-items/$item_id", $data );
+
+		if ( ! is_object( $result ) ) {
+			return $this->error_response( $result );
+		}
+
 		$this->upload_remaining_media_chunks( $item_id, $remaining );
 		return $result;
+	}
+
+	/**
+	 * Returns a failed cloud response in the { success: false, message }
+	 * shape callers check for. A rejected upload (e.g. one over the
+	 * server's post_max_size) has no JSON body and decodes to null.
+	 *
+	 * @param mixed $result
+	 * @return object
+	 */
+	protected function error_response( $result ) {
+		if ( isset( $result->success ) && false === $result->success ) {
+			return $result;
+		}
+
+		$message = ! empty( $result->message ) ? $result->message : __( 'The library item could not be saved. The cloud did not accept the upload, which can happen when it is too large.', 'assistant' );
+
+		return (object) [
+			'success' => false,
+			'message' => $message,
+		];
 	}
 
 	/**
