@@ -107,11 +107,22 @@ class LibraryPostImporter {
 			);
 		}
 
-		if ( apply_filters( 'fl_assistant_library_companion_exists', false, $companion ) ) {
+		if ( $this->item_exists( $companion ) ) {
 			return 0;
 		}
 
 		return $this->import_item( $companion );
+	}
+
+	/**
+	 * Whether a plugin reports that the post a library item or companion carries is already on this site.
+	 *
+	 * @param object $item
+	 * @return bool
+	 */
+	public function item_exists( $item ) {
+		// The filter name predates direct imports asking the same question (#536); it stays for the plugins hooked to it.
+		return (bool) apply_filters( 'fl_assistant_library_companion_exists', false, $item );
 	}
 
 	/**

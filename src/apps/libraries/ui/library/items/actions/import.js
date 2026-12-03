@@ -5,6 +5,7 @@ import { Libraries } from '@beaverbuilder/cloud-ui'
 import { Button, Icon } from 'assistant/ui'
 import { Selection } from '@beaverbuilder/fluid'
 import { usePostMediaImport } from 'ui/library/use-post-media-import'
+import { AlreadyExistsNote } from 'ui/library/already-exists-note'
 import cloud from 'assistant/cloud'
 
 export default () => {
@@ -37,6 +38,7 @@ export default () => {
     let completedItemCount = 0
     let invalidItemCount = 0
     let invalidPosts = []
+    let existingPosts = []
     const confirmedSettingsIds = getConfirmedSettingsIds()
 
     for ( const id of selectedItems ) {
@@ -54,6 +56,11 @@ export default () => {
               if ( postResponse.data.error && postResponse.data.error_code === 'post_type_not_registered' ) {
                 invalidPosts.push( { name: item.name, type: postResponse.data.post_type } )
                 invalidItemCount++
+                return
+              }
+
+              if ( postResponse.data.already_exists ) {
+                existingPosts.push( item.name )
                 return
               }
 
@@ -77,7 +84,9 @@ export default () => {
       <li key={ post.name }>{ post.name } ({ post.type })</li>
     ) )
 
-    if (invalidItemCount < completedItemCount) {
+    const skippedItemCount = invalidItemCount + existingPosts.length
+
+    if ( skippedItemCount < completedItemCount ) {
       createNotice( {
         status: 'success',
         shouldDismiss: false,
@@ -91,6 +100,18 @@ export default () => {
                 <br /><ul>{ invalidPostList }</ul>
               </>
             }
+            <AlreadyExistsNote names={ existingPosts } />
+          </>
+        )
+      } )
+    } else if ( existingPosts.length > 0 && 0 === invalidItemCount ) {
+      createNotice( {
+        status: 'info',
+        shouldDismiss: false,
+        content: (
+          <>
+            { __( 'Nothing was imported.' ) }
+            <AlreadyExistsNote names={ existingPosts } />
           </>
         )
       } )
@@ -102,6 +123,7 @@ export default () => {
           <>
             { __( 'The selected items were not able to be imported due to these post types not being registered on this site: ' ) }
             <br /><ul>{ invalidPostList }</ul>
+            <AlreadyExistsNote names={ existingPosts } />
           </>
         )
       } )

@@ -196,7 +196,7 @@ class LibraryItemPostController extends ControllerAbstract {
 			$request->set_param( 'id', $meta->post_id );
 			$response = $this->sync_from_library( $request );
 		} else {
-			$response = $this->import_library_post( $request, false );
+			$response = $this->import_library_post( $request, true );
 		}
 
 		if ( isset( $response->data['error'] ) ) {
@@ -345,17 +345,17 @@ class LibraryItemPostController extends ControllerAbstract {
 	 * @return array
 	 */
 	public function import_from_library( $request ) {
-		return $this->import_library_post( $request, true );
+		return $this->import_library_post( $request, false );
 	}
 
 	/**
-	 * Imports a library post, optionally with the companions embedded in it.
+	 * Imports a library post. A preview always creates its own throwaway copy, without companions.
 	 *
 	 * @param object $request
-	 * @param bool   $with_companions
+	 * @param bool   $is_preview
 	 * @return \WP_REST_Response
 	 */
-	protected function import_library_post( $request, $with_companions ) {
+	protected function import_library_post( $request, $is_preview ) {
 		$data = $request->get_param( 'item' );
 		$item = $data ? json_decode( $data ) : null;
 
@@ -363,8 +363,12 @@ class LibraryItemPostController extends ControllerAbstract {
 			return rest_ensure_response( [ 'error' => true ] );
 		}
 
-		$client = new CloudClient;
-		$item   = $client->libraries->get_item( $item->id );
+		$item = $this->get_library_item( $item->id );
+
+		if ( ! $is_preview && $this->importer()->item_exists( $item ) ) {
+			return rest_ensure_response( $this->get_already_exists_data( $item ) );
+		}
+
 		$result = $this->importer()->import_item( $item );
 
 		if ( is_wp_error( $result ) ) {
@@ -372,13 +376,39 @@ class LibraryItemPostController extends ControllerAbstract {
 		}
 
 		$response = $this->posts->transform( get_post( $result ) );
-		$errors   = $with_companions ? $this->importer()->import_companions( $item ) : [];
+		$errors   = $is_preview ? [] : $this->importer()->import_companions( $item );
 
 		if ( $errors ) {
 			$response['companion_errors'] = CompanionPostsHelper::report_errors( $errors );
 		}
 
 		return rest_ensure_response( $response );
+	}
+
+	/**
+	 * Fetches a library item, with its post data, from the cloud.
+	 *
+	 * @param int $item_id
+	 * @return object
+	 */
+	protected function get_library_item( $item_id ) {
+		$client = new CloudClient;
+
+		return $client->libraries->get_item( $item_id );
+	}
+
+	/**
+	 * The response for an import that created nothing because the post is already on this site.
+	 *
+	 * @param object $item
+	 * @return array
+	 */
+	protected function get_already_exists_data( $item ) {
+		return [
+			'already_exists' => true,
+			'title'          => $item->data->post->post_title,
+			'type'           => $item->data->post->post_type,
+		];
 	}
 
 	/**
