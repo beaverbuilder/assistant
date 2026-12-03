@@ -154,11 +154,12 @@ class LibraryPostMedia {
 		if ( ! is_string( $val ) ) {
 			return $raw;
 		}
-		if ( JsonHelper::is_string_json( $val ) ) {
-			return $this->replace_in_json( $val, $imported );
-		}
+		$updated = JsonHelper::is_string_json( $val )
+			? $this->replace_in_json( $val, $imported )
+			: MediaPathHelper::replace_imported_attachment_urls_in_string( $val, $imported );
 
-		return MediaPathHelper::replace_imported_attachment_urls_in_string( $val, $imported );
+		// A string that is itself serialized data was stored double-serialized; this restores that wrapping.
+		return maybe_serialize( $updated );
 	}
 
 	/**

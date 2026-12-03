@@ -167,6 +167,16 @@ class LibraryPostMediaTest extends BaseTestCase {
 		$this->assertSame( 'b:0;', $stored );
 	}
 
+	public function test_replace_keeps_double_serialized_meta_as_stored() {
+		$post_id = self::factory()->post->create();
+		$inner   = serialize( [ 'a' => 'b' ] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize
+		update_post_meta( $post_id, '_packed', $inner );
+
+		( new LibraryPostMedia() )->replace_attachment_urls_in_meta( $post_id, $this->imported( 'other.png', 'http://destination.test/other.png' ) );
+
+		$this->assertSame( $inner, get_post_meta( $post_id, '_packed', true ) );
+	}
+
 	public function test_meta_images_under_integer_keys_are_collected() {
 		$urls = MediaPathHelper::get_image_urls_from_data( [ '_logo' => [ $this->upload_url( 'logo.png' ) ] ] );
 
