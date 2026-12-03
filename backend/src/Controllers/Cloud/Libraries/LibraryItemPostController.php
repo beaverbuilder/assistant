@@ -299,7 +299,7 @@ class LibraryItemPostController extends ControllerAbstract {
 		$id = $request->get_param( 'id' );
 		$library_id = $request->get_param( 'library_id' );
 		$post = get_post( $id );
-		$client = new CloudClient;
+		$client = $this->get_cloud_client();
 
 		$response = $client->libraries->create_item(
 			$library_id,
@@ -323,7 +323,7 @@ class LibraryItemPostController extends ControllerAbstract {
 		$id = $request->get_param( 'id' );
 		$item_id = $request->get_param( 'item_id' );
 		$post = get_post( $id );
-		$client = new CloudClient;
+		$client = $this->get_cloud_client();
 		$data = $this->get_save_data( $request, $post );
 
 		$response = $client->libraries->update_item(
@@ -336,6 +336,15 @@ class LibraryItemPostController extends ControllerAbstract {
 		}
 
 		return $response;
+	}
+
+	/**
+	 * Returns the client used to talk to the cloud.
+	 *
+	 * @return CloudClient
+	 */
+	protected function get_cloud_client() {
+		return new CloudClient;
 	}
 
 	/**
