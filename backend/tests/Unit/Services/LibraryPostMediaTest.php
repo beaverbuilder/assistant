@@ -112,6 +112,30 @@ class LibraryPostMediaTest extends BaseTestCase {
 		$this->assertSame( $new_url, get_post_meta( $post_id, '_logo', true ) );
 	}
 
+	public function test_replace_keeps_each_value_of_a_repeated_meta_key() {
+		$post_id = self::factory()->post->create();
+		$new_url = 'http://destination.test/wp-content/uploads/one-1.png';
+		add_post_meta( $post_id, '_gallery', $this->upload_url( 'one.png' ) );
+		add_post_meta( $post_id, '_gallery', $this->upload_url( 'two.png' ) );
+		add_post_meta( $post_id, '_gallery', 'plain text' );
+
+		( new LibraryPostMedia() )->replace_attachment_urls_in_meta( $post_id, $this->imported( 'one.png', $new_url ) );
+
+		$expected = [ $new_url, $this->upload_url( 'two.png' ), 'plain text' ];
+		$this->assertSame( $expected, get_post_meta( $post_id, '_gallery' ) );
+	}
+
+	public function test_replace_rewrites_a_later_value_of_a_repeated_meta_key() {
+		$post_id = self::factory()->post->create();
+		$new_url = 'http://destination.test/wp-content/uploads/two-1.png';
+		add_post_meta( $post_id, '_gallery', 'plain text' );
+		add_post_meta( $post_id, '_gallery', $this->upload_url( 'two.png' ) );
+
+		( new LibraryPostMedia() )->replace_attachment_urls_in_meta( $post_id, $this->imported( 'two.png', $new_url ) );
+
+		$this->assertSame( [ 'plain text', $new_url ], get_post_meta( $post_id, '_gallery' ) );
+	}
+
 	public function test_replace_keeps_backslashes_in_plain_content() {
 		$content = '<p>C:\\temp</p><img src="' . $this->upload_url( 'photo.png' ) . '">';
 		$post_id = self::factory()->post->create( [ 'post_content' => wp_slash( $content ) ] );
