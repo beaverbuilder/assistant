@@ -130,9 +130,14 @@ class LibraryItemPostController extends ControllerAbstract {
 					'methods'             => \WP_REST_Server::CREATABLE,
 					'callback'            => [ $this, 'import_post_media_from_library' ],
 					'args'                => [
-						'post_id' => [
+						'post_id'    => [
 							'required' => true,
 							'type'     => 'number',
+						],
+						'companions' => [
+							'type'    => 'array',
+							'items'   => [ 'type' => 'integer' ],
+							'default' => [],
 						],
 					],
 					'permission_callback' => function () {

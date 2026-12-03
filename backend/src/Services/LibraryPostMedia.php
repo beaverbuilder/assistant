@@ -34,17 +34,20 @@ class LibraryPostMedia {
 		$content = $post->post_content;
 		$meta    = get_post_meta( $post->ID );
 
-		// JSON content escapes its slashes, which hides the URLs from the string matcher.
-		$content_paths = JsonHelper::is_string_json( $content )
-			? MediaPathHelper::get_image_paths_from_data( json_decode( $content ) )
-			: MediaPathHelper::get_image_paths_from_string( $content );
+		// JSON content escapes its slashes, which hides the URLs from the string matcher. Content is
+		// author-controlled, so it never goes through the data walker, which unserializes strings.
+		if ( JsonHelper::is_string_json( $content ) ) {
+			$content = wp_json_encode( json_decode( $content ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+		}
+
+		$content_paths = MediaPathHelper::get_image_paths_from_string( $content );
 		$meta_paths    = $meta ? MediaPathHelper::get_image_paths_from_data( $meta ) : [];
 
 		return array_unique( array_merge( $content_paths, $meta_paths ) );
 	}
 
 	/**
-	 * Narrows client-sent post ids to the posts an import may have created as companions.
+	 * Narrows client-sent post ids to companion-type posts the current user may edit.
 	 *
 	 * @param mixed $ids
 	 * @return int[]
@@ -57,7 +60,7 @@ class LibraryPostMedia {
 			array_filter(
 				$ids,
 				function ( $id ) use ( $types ) {
-					return in_array( get_post_type( $id ), $types, true );
+					return in_array( get_post_type( $id ), $types, true ) && current_user_can( 'edit_post', $id );
 				}
 			)
 		);
@@ -84,13 +87,9 @@ class LibraryPostMedia {
 	 */
 	public function replace_attachment_urls_in_content( $post_id, $imported ) {
 		$content = get_post_field( 'post_content', $post_id );
-
-		if ( JsonHelper::is_string_json( $content ) ) {
-			$data    = MediaPathHelper::replace_imported_attachment_urls_in_data( json_decode( $content ), $imported );
-			$updated = wp_json_encode( $data );
-		} else {
-			$updated = MediaPathHelper::replace_imported_attachment_urls_in_string( $content, $imported );
-		}
+		$updated = JsonHelper::is_string_json( $content )
+			? $this->replace_in_json( $content, $imported )
+			: MediaPathHelper::replace_imported_attachment_urls_in_string( $content, $imported );
 
 		if ( $updated === $content ) {
 			return;
@@ -116,25 +115,18 @@ class LibraryPostMedia {
 	 */
 	public function replace_attachment_urls_in_meta( $post_id, $imported ) {
 		global $wpdb;
-		$meta = get_post_meta( $post_id );
 
-		foreach ( $meta as $key => $val ) {
-			$val = maybe_unserialize( $val[0] );
+		foreach ( get_post_meta( $post_id ) as $key => $values ) {
+			$updated = $this->replace_in_meta_value( $values[0], $imported );
 
-			if ( is_object( $val ) || is_array( $val ) ) {
-				$val = MediaPathHelper::replace_imported_attachment_urls_in_data( $val, $imported );
-			} elseif ( JsonHelper::is_string_json( $val ) ) {
-				$val = json_decode( $val );
-				$val = MediaPathHelper::replace_imported_attachment_urls_in_data( $val, $imported );
-				$val = json_encode( $val );
-			} else {
-				$val = MediaPathHelper::replace_imported_attachment_urls_in_string( $val, $imported );
+			if ( $updated === $values[0] ) {
+				continue;
 			}
 
 			// update_post_meta() unslashes, which strips the escapes inside nested JSON such as ds_block_data.
 			$wpdb->update(
 				$wpdb->postmeta,
-				[ 'meta_value' => maybe_serialize( $val ) ],
+				[ 'meta_value' => $updated ],
 				[
 					'post_id'  => $post_id,
 					'meta_key' => $key,
@@ -143,5 +135,44 @@ class LibraryPostMedia {
 		}
 
 		clean_post_cache( $post_id );
+	}
+
+	/**
+	 * Replaces the imported attachment urls in one stored meta value.
+	 *
+	 * @param string $raw The value as stored, serialized when it is not a string.
+	 * @param array  $imported
+	 * @return string
+	 */
+	protected function replace_in_meta_value( $raw, $imported ) {
+		$val = maybe_unserialize( $raw );
+
+		if ( is_object( $val ) || is_array( $val ) ) {
+			return maybe_serialize( MediaPathHelper::replace_imported_attachment_urls_in_data( $val, $imported ) );
+		}
+		// A serialized scalar holds no URL, and writing it back unserialized would change the stored value.
+		if ( ! is_string( $val ) ) {
+			return $raw;
+		}
+		if ( JsonHelper::is_string_json( $val ) ) {
+			return $this->replace_in_json( $val, $imported );
+		}
+
+		return MediaPathHelper::replace_imported_attachment_urls_in_string( $val, $imported );
+	}
+
+	/**
+	 * Replaces the imported attachment urls in a JSON string, returning it untouched when none match.
+	 *
+	 * @param string $json
+	 * @param array  $imported
+	 * @return string
+	 */
+	protected function replace_in_json( $json, $imported ) {
+		$before = wp_json_encode( json_decode( $json ) );
+		$after  = wp_json_encode( MediaPathHelper::replace_imported_attachment_urls_in_data( json_decode( $json ), $imported ) );
+
+		// Re-encoding can reformat JSON this code did not write, so only a real replacement is stored.
+		return $after === $before ? $json : $after;
 	}
 }
