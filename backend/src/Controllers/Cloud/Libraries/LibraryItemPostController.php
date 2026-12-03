@@ -6,10 +6,9 @@ use FL\Assistant\System\Contracts\ControllerAbstract;
 use FL\Assistant\Data\Transformers\PostTransformer;
 use FL\Assistant\Helpers\CompanionPostsHelper;
 use FL\Assistant\Helpers\PreviewHelper;
-use FL\Assistant\Helpers\JsonHelper;
-use FL\Assistant\Helpers\MediaPathHelper;
 use FL\Assistant\Helpers\ScreenshotHelper;
 use FL\Assistant\Services\LibraryPostImporter;
+use FL\Assistant\Services\LibraryPostMedia;
 use FL\Assistant\Services\MediaLibraryService;
 use FL\Assistant\Clients\Cloud\CloudClient;
 
@@ -131,9 +130,14 @@ class LibraryItemPostController extends ControllerAbstract {
 					'methods'             => \WP_REST_Server::CREATABLE,
 					'callback'            => [ $this, 'import_post_media_from_library' ],
 					'args'                => [
-						'post_id' => [
+						'post_id'    => [
 							'required' => true,
 							'type'     => 'number',
+						],
+						'companions' => [
+							'type'    => 'array',
+							'items'   => [ 'type' => 'integer' ],
+							'default' => [],
 						],
 					],
 					'permission_callback' => function () {
@@ -237,7 +241,8 @@ class LibraryItemPostController extends ControllerAbstract {
 			'type'      => 'post',
 			'post_data' => $this->get_post_data( $post ),
 			'media'     => [
-				'attachments' => $this->get_post_image_paths( $post ),
+				// Companions carry their own images, which the page itself may never reference.
+				'attachments' => $this->media()->get_image_paths( array_merge( [ $post ], $companions ) ),
 			],
 		];
 
@@ -371,11 +376,15 @@ class LibraryItemPostController extends ControllerAbstract {
 			return rest_ensure_response( $this->get_import_error_data( $result ) );
 		}
 
-		$response = $this->posts->transform( get_post( $result ) );
-		$errors   = $with_companions ? $this->importer()->import_companions( $item ) : [];
+		$response   = $this->posts->transform( get_post( $result ) );
+		$companions = $with_companions ? $this->importer()->import_companion_posts( $item ) : null;
 
-		if ( $errors ) {
-			$response['companion_errors'] = CompanionPostsHelper::report_errors( $errors );
+		// The client sends these ids back with each media import so the companions get local URLs too.
+		if ( $companions && $companions['ids'] ) {
+			$response['companion_ids'] = $companions['ids'];
+		}
+		if ( $companions && $companions['errors'] ) {
+			$response['companion_errors'] = CompanionPostsHelper::report_errors( $companions['errors'] );
 		}
 
 		return rest_ensure_response( $response );
@@ -388,6 +397,15 @@ class LibraryItemPostController extends ControllerAbstract {
 	 */
 	protected function importer() {
 		return new LibraryPostImporter();
+	}
+
+	/**
+	 * Returns the service that collects and rewrites the images library posts reference.
+	 *
+	 * @return LibraryPostMedia
+	 */
+	protected function media() {
+		return new LibraryPostMedia();
 	}
 
 	/**
@@ -555,6 +573,10 @@ class LibraryItemPostController extends ControllerAbstract {
 		$this->replace_imported_attachment_urls_in_content( $post_id, $imported );
 		$this->replace_imported_attachment_urls_in_meta( $post_id, $imported );
 
+		foreach ( $this->media()->get_companion_ids( $request->get_param( 'companions' ) ) as $companion_id ) {
+			$this->media()->replace_attachment_urls( $companion_id, $imported );
+		}
+
 		return [ 'success' => true ];
 	}
 
@@ -586,15 +608,7 @@ class LibraryItemPostController extends ControllerAbstract {
 	 * @return void
 	 */
 	public function replace_imported_attachment_urls_in_content( $post_id, $imported ) {
-		$content = get_post_field( 'post_content', $post_id );
-		$content = MediaPathHelper::replace_imported_attachment_urls_in_string( $content, $imported );
-
-		wp_update_post(
-			[
-				'ID'           => $post_id,
-				'post_content' => $content,
-			]
-		);
+		$this->media()->replace_attachment_urls_in_content( $post_id, $imported );
 	}
 
 	/**
@@ -605,34 +619,7 @@ class LibraryItemPostController extends ControllerAbstract {
 	 * @return void
 	 */
 	public function replace_imported_attachment_urls_in_meta( $post_id, $imported ) {
-		global $wpdb;
-		$meta = get_post_meta( $post_id );
-
-		foreach ( $meta as $key => $val ) {
-			$val = maybe_unserialize( $val[0] );
-
-			if ( is_object( $val ) || is_array( $val ) ) {
-				$val = MediaPathHelper::replace_imported_attachment_urls_in_data( $val, $imported );
-			} elseif ( JsonHelper::is_string_json( $val ) ) {
-				$val = json_decode( $val );
-				$val = MediaPathHelper::replace_imported_attachment_urls_in_data( $val, $imported );
-				$val = json_encode( $val );
-			} else {
-				$val = MediaPathHelper::replace_imported_attachment_urls_in_string( $val, $imported );
-			}
-
-			// update_post_meta() unslashes, which strips the escapes inside nested JSON such as ds_block_data.
-			$wpdb->update(
-				$wpdb->postmeta,
-				[ 'meta_value' => maybe_serialize( $val ) ],
-				[
-					'post_id'  => $post_id,
-					'meta_key' => $key,
-				]
-			);
-		}
-
-		clean_post_cache( $post_id );
+		$this->media()->replace_attachment_urls_in_meta( $post_id, $imported );
 	}
 
 	/**
@@ -642,15 +629,7 @@ class LibraryItemPostController extends ControllerAbstract {
 	 * @return array
 	 */
 	public function get_post_image_paths( $post ) {
-		$content_paths = MediaPathHelper::get_image_paths_from_string( $post->post_content );
-		$meta = get_post_meta( $post->ID );
-		$meta_paths = [];
-
-		if ( $meta && count( $meta ) > 0 ) {
-			$meta_paths = MediaPathHelper::get_image_paths_from_data( $meta );
-		}
-
-		return array_unique( array_merge( $content_paths, $meta_paths ) );
+		return $this->media()->get_post_image_paths( $post );
 	}
 
 	/**

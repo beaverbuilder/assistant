@@ -223,7 +223,8 @@ class MediaPathHelper {
 		$urls = [];
 
 		foreach ( $data as $key => $val ) {
-			if ( in_array( $key, self::$data_blacklist ) ) {
+			// Strict, or PHP 7 matches every integer key 0 against the string keys and skips the value.
+			if ( in_array( $key, self::$data_blacklist, true ) ) {
 				continue;
 			}
 

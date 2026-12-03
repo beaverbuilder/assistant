@@ -649,11 +649,12 @@ const libraries = () => {
 		},
 
 		/**
-		 * Import a media item from a library for a post.
+		 * Import a media item from a library for a post. Companions are the
+		 * ids of posts imported with it, which get the same url rewrite.
 		 */
-		importPostMedia( postId, media = {}, config = {} ) {
+		importPostMedia( postId, media = {}, config = {}, companions = [] ) {
 			config.cacheKey = 'posts'
-			return http.post( `fl-assistant/v1/posts/import_post_media_from_library/${postId}`, { media }, config )
+			return http.post( `fl-assistant/v1/posts/import_post_media_from_library/${postId}`, { media, companions }, config )
 		},
 
 		/**
