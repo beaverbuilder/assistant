@@ -73,6 +73,20 @@ class LibraryPostImporter {
 	 * @return \WP_Error[]
 	 */
 	public function import_companions( $item ) {
+		return $this->import_companion_posts( $item )['errors'];
+	}
+
+	/**
+	 * Imports the companions embedded in a library item, reporting the posts created and the failures.
+	 *
+	 * @param object $item
+	 * @return array {
+	 *     @type int[]       $ids    Posts created; companions already on the site are left out.
+	 *     @type \WP_Error[] $errors
+	 * }
+	 */
+	public function import_companion_posts( $item ): array {
+		$ids    = [];
 		$errors = [];
 
 		foreach ( CompanionPostsHelper::read( $item ) as $companion ) {
@@ -80,10 +94,15 @@ class LibraryPostImporter {
 
 			if ( is_wp_error( $result ) ) {
 				$errors[] = $result;
+			} elseif ( $result ) {
+				$ids[] = $result;
 			}
 		}
 
-		return $errors;
+		return [
+			'ids'    => $ids,
+			'errors' => $errors,
+		];
 	}
 
 	/**

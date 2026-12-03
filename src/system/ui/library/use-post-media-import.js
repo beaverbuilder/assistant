@@ -35,7 +35,7 @@ export const usePostMediaImport = () => {
 			nextAttachment.current = 0
 			resolve( post )
 		} else {
-			api.importPostMedia( post.id, attachment ).finally( () => {
+			api.importPostMedia( post.id, attachment, {}, post.companion_ids ).finally( () => {
 				nextAttachment.current++
 				importPostAttachments( post, item, resolve )
 			} )
