@@ -116,22 +116,20 @@ class LibraryPostMedia {
 	public function replace_attachment_urls_in_meta( $post_id, $imported ) {
 		global $wpdb;
 
-		foreach ( get_post_meta( $post_id ) as $key => $values ) {
-			$updated = $this->replace_in_meta_value( $values[0], $imported );
+		$rows = $wpdb->get_results(
+			$wpdb->prepare( "SELECT meta_id, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d", $post_id )
+		);
 
-			if ( $updated === $values[0] ) {
+		foreach ( $rows as $row ) {
+			$updated = $this->replace_in_meta_value( $row->meta_value, $imported );
+
+			if ( $updated === $row->meta_value ) {
 				continue;
 			}
 
-			// update_post_meta() unslashes, which strips the escapes inside nested JSON such as ds_block_data.
-			$wpdb->update(
-				$wpdb->postmeta,
-				[ 'meta_value' => $updated ],
-				[
-					'post_id'  => $post_id,
-					'meta_key' => $key,
-				]
-			);
+			// update_post_meta() unslashes, which strips the escapes inside nested JSON such as ds_block_data,
+			// and it writes one value to every row of a key, so each row is updated by its own id.
+			$wpdb->update( $wpdb->postmeta, [ 'meta_value' => $updated ], [ 'meta_id' => $row->meta_id ] );
 		}
 
 		clean_post_cache( $post_id );
