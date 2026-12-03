@@ -130,7 +130,10 @@ class LibraryPostImporter {
 
 		if ( isset( $meta->_fl_builder_data ) ) {
 			$meta->_fl_builder_draft = $meta->_fl_builder_data;
-			$meta->_fl_builder_draft_settings = $meta->_fl_builder_data_settings;
+
+			if ( isset( $meta->_fl_builder_data_settings ) ) {
+				$meta->_fl_builder_draft_settings = $meta->_fl_builder_data_settings;
+			}
 		}
 
 		foreach ( $meta as $meta_key => $meta_value ) {
