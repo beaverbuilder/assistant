@@ -210,6 +210,18 @@ const ImportButton = ( { item } ) => {
 				return
 			}
 
+			// Nothing was created, so there is no post to import media into or link to.
+			if ( response.data.already_exists ) {
+				setAction( null )
+				createNotice( {
+					status: 'info',
+					shouldDismiss: false,
+					content: sprintf( __( '"%s" is already on this site, so nothing was imported.' ), response.data.title )
+				} )
+
+				return
+			}
+
 			setImportingMedia( true )
 			importPostMedia( response.data, item ).then( createPostComplete )
 		} ).catch( () => {

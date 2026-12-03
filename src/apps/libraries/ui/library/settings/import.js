@@ -4,6 +4,7 @@ import { Libraries } from '@beaverbuilder/cloud-ui'
 import { Button } from 'assistant/ui'
 import { getWpRest } from 'assistant/utils/wordpress'
 import { usePostMediaImport } from 'ui/library/use-post-media-import'
+import { AlreadyExistsNote } from 'ui/library/already-exists-note'
 import cloud from 'assistant/cloud'
 
 export default () => {
@@ -38,6 +39,7 @@ export default () => {
     let importedItemCount = 0
     let invalidItemCount = 0
     let invalidPosts = []
+    let existingPosts = []
     let selectedItems = []
 
     if ( itemType === 'all' ) {
@@ -81,6 +83,11 @@ export default () => {
                 return
               }
 
+              if ( postResponse.data.already_exists ) {
+                existingPosts.push( item.name )
+                return
+              }
+
               await importPostMedia( postResponse.data, itemResponse.data )
               importedItemCount++
             } )
@@ -118,6 +125,7 @@ export default () => {
                 <br /><ul>{ invalidPostList }</ul>
               </>
             }
+            <AlreadyExistsNote names={ existingPosts } />
           </>
         )
       } )
@@ -129,6 +137,18 @@ export default () => {
           <>
             { __( 'The selected items were not able to be imported due to these post types not being registered on this site: ' ) }
             <br /><ul>{ invalidPostList }</ul>
+            <AlreadyExistsNote names={ existingPosts } />
+          </>
+        )
+      } )
+    } else if ( existingPosts.length > 0 ) {
+      createNotice( {
+        status: 'info',
+        shouldDismiss: false,
+        content: (
+          <>
+            { __( 'Nothing was imported.' ) }
+            <AlreadyExistsNote names={ existingPosts } />
           </>
         )
       } )
