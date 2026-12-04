@@ -170,8 +170,6 @@ class LibraryItemPostController extends ControllerAbstract {
 	 * @return array
 	 */
 	public function preview_library_post( $request ) {
-		global $wpdb;
-
 		$data = $request->get_param( 'item' );
 		$item = $data ? json_decode( $data ) : null;
 
@@ -183,21 +181,7 @@ class LibraryItemPostController extends ControllerAbstract {
 			);
 		}
 
-		$meta = $wpdb->get_row(
-			$wpdb->prepare(
-				"SELECT * FROM $wpdb->postmeta
-				WHERE meta_key = '_fl_asst_preview_library_item_id'
-				AND meta_value = %s",
-				$item->id
-			)
-		);
-
-		if ( $meta ) {
-			$request->set_param( 'id', $meta->post_id );
-			$response = $this->sync_from_library( $request );
-		} else {
-			$response = $this->import_library_post( $request, true );
-		}
+		$response = $this->fill_preview_copy( $request, $item );
 
 		if ( isset( $response->data['error'] ) ) {
 			return $response;
@@ -221,6 +205,44 @@ class LibraryItemPostController extends ControllerAbstract {
 				'url' => PreviewHelper::get_post_preview_url( $post_id ),
 			]
 		);
+	}
+
+	/**
+	 * Fills the preview copy of a library item, reusing the copy from an earlier preview when it still fits.
+	 *
+	 * @param object $request
+	 * @param object $item
+	 * @return \WP_REST_Response
+	 */
+	protected function fill_preview_copy( $request, $item ) {
+		global $wpdb;
+
+		$meta = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT * FROM $wpdb->postmeta
+				WHERE meta_key = '_fl_asst_preview_library_item_id'
+				AND meta_value = %s",
+				$item->id
+			)
+		);
+
+		if ( ! $meta ) {
+			return $this->import_library_post( $request, true );
+		}
+
+		$request->set_param( 'id', $meta->post_id );
+		$response      = $this->sync_from_library( $request );
+		$is_stale_copy = isset( $response->data['error_code'] ) && 'post_type_mismatch' === $response->data['error_code'];
+
+		if ( ! $is_stale_copy ) {
+			return $response;
+		}
+
+		// A copy made before the item changed post type cannot be reused.
+		$response = $this->import_library_post( $request, true );
+		wp_delete_post( $meta->post_id, true );
+
+		return $response;
 	}
 
 	/**
@@ -439,7 +461,21 @@ class LibraryItemPostController extends ControllerAbstract {
 	}
 
 	/**
-	 * Replaces a post on this site with a post from a library.
+	 * The response for a replace that wrote nothing because the item is another post type than the post.
+	 *
+	 * @param string $post_type
+	 * @return array
+	 */
+	protected function get_post_type_mismatch_data( $post_type ) {
+		return [
+			'error'      => true,
+			'error_code' => 'post_type_mismatch',
+			'post_type'  => $post_type,
+		];
+	}
+
+	/**
+	 * Replaces a post on this site with a post from a library, unless their post types differ.
 	 *
 	 * @param object $request
 	 * @return array
@@ -457,11 +493,15 @@ class LibraryItemPostController extends ControllerAbstract {
 			);
 		}
 
-		$client = new CloudClient;
-		$item = $client->libraries->get_item( $item->id );
+		$item = $this->get_library_item( $item->id );
 		$post_data = $item->data->post;
 		$meta_data = $item->data->meta;
 		$term_data = $item->data->terms;
+
+		// The item's content and meta only make sense on a post of its own type.
+		if ( get_post_type( $post_id ) !== $post_data->post_type ) {
+			return rest_ensure_response( $this->get_post_type_mismatch_data( $post_data->post_type ) );
+		}
 
 		$updated = wp_update_post(
 			[

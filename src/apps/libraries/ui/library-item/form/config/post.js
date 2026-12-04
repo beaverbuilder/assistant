@@ -216,7 +216,7 @@ const ImportButton = ( { item } ) => {
 				createNotice( {
 					status: 'info',
 					shouldDismiss: false,
-					content: sprintf( __( '"%s" is already on this site, so nothing was imported.' ), response.data.title )
+					content: sprintf( __( '"%s" is already on this site, so nothing was imported.' ), item.name )
 				} )
 
 				return
@@ -295,6 +295,12 @@ const ImportButton = ( { item } ) => {
 		}
 
 		librariesApi.syncPost( currentPageView.id, item ).then( response => {
+			// Nothing was replaced, so there is no post to import media into.
+			if ( response.data.error ) {
+				replacePostComplete( response.data )
+				return
+			}
+
 			setImportingMedia( true )
 			importPostMedia( response.data, item ).then( () => {
 				replacePostComplete( response.data )
@@ -308,7 +314,13 @@ const ImportButton = ( { item } ) => {
 		setAction( null )
 		setImportingMedia( false )
 
-		if ( ! post || post.error ) {
+		if ( post && 'post_type_mismatch' === post.error_code ) {
+			createNotice( {
+				status: 'error',
+				shouldDismiss: false,
+				content: sprintf( __( 'This library item is a different type of content than the current %s, so nothing was replaced.' ), currentPageView.type.toLowerCase() )
+			} )
+		} else if ( ! post || post.error ) {
 			createNotice( {
 				status: 'error',
 				shouldDismiss: false,
