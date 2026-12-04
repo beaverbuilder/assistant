@@ -109,6 +109,13 @@ class LibraryItemPostReplaceTest extends BaseTestCase {
 		$controller = $this->controller( 'post' );
 		$request    = $this->request( 0 );
 		$controller->preview_library_post( $request );
+		$stale_copy = get_posts(
+			[
+				'post_status' => 'auto-draft',
+				'meta_key'    => '_fl_asst_preview_library_item_id',
+				'meta_value'  => 7,
+			]
+		)[0];
 
 		$controller->library_item->data->post->post_type = 'page';
 		$preview = $controller->preview_library_post( $this->request( 0 ) )->get_data();
@@ -125,5 +132,6 @@ class LibraryItemPostReplaceTest extends BaseTestCase {
 		$this->assertArrayHasKey( 'url', $preview );
 		$this->assertCount( 1, $copies );
 		$this->assertSame( 'page', $copies[0]->post_type );
+		$this->assertNull( get_post( $stale_copy->ID ) );
 	}
 }

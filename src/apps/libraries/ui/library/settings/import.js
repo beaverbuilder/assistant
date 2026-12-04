@@ -88,6 +88,11 @@ export default () => {
                 return
               }
 
+              // Any other error created nothing, so there is no post to import media into or count.
+              if ( postResponse.data.error ) {
+                return
+              }
+
               await importPostMedia( postResponse.data, itemResponse.data )
               importedItemCount++
             } )
