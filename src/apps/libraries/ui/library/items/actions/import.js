@@ -36,6 +36,7 @@ export default () => {
 
   const importItems = async() => {
     let completedItemCount = 0
+    let importedItemCount = 0
     let invalidItemCount = 0
     let invalidPosts = []
     let existingPosts = []
@@ -60,19 +61,22 @@ export default () => {
               }
 
               if ( postResponse.data.already_exists ) {
-                existingPosts.push( item.name )
+                existingPosts.push( item )
                 return
               }
 
               await importPostMedia( postResponse.data, itemResponse.data )
+              importedItemCount++
             } )
           } )
         } else if ( 'settings' === item.type ) {
           if ( confirmedSettingsIds.includes( item.id ) ) {
             await api.importSettings( item.id )
+            importedItemCount++
           }
         } else {
           await api.importItem( item )
+          importedItemCount++
         }
       }
 
@@ -84,9 +88,7 @@ export default () => {
       <li key={ post.name }>{ post.name } ({ post.type })</li>
     ) )
 
-    const skippedItemCount = invalidItemCount + existingPosts.length
-
-    if ( skippedItemCount < completedItemCount ) {
+    if ( importedItemCount > 0 ) {
       createNotice( {
         status: 'success',
         shouldDismiss: false,
@@ -100,22 +102,11 @@ export default () => {
                 <br /><ul>{ invalidPostList }</ul>
               </>
             }
-            <AlreadyExistsNote names={ existingPosts } />
+            <AlreadyExistsNote items={ existingPosts } />
           </>
         )
       } )
-    } else if ( existingPosts.length > 0 && 0 === invalidItemCount ) {
-      createNotice( {
-        status: 'info',
-        shouldDismiss: false,
-        content: (
-          <>
-            { __( 'Nothing was imported.' ) }
-            <AlreadyExistsNote names={ existingPosts } />
-          </>
-        )
-      } )
-    } else {
+    } else if ( invalidItemCount > 0 ) {
       createNotice( {
         status: 'error',
         shouldDismiss: false,
@@ -123,7 +114,18 @@ export default () => {
           <>
             { __( 'The selected items were not able to be imported due to these post types not being registered on this site: ' ) }
             <br /><ul>{ invalidPostList }</ul>
-            <AlreadyExistsNote names={ existingPosts } />
+            <AlreadyExistsNote items={ existingPosts } />
+          </>
+        )
+      } )
+    } else {
+      createNotice( {
+        status: 'info',
+        shouldDismiss: false,
+        content: (
+          <>
+            { __( 'Nothing was imported.' ) }
+            <AlreadyExistsNote items={ existingPosts } />
           </>
         )
       } )

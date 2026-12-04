@@ -84,7 +84,7 @@ export default () => {
               }
 
               if ( postResponse.data.already_exists ) {
-                existingPosts.push( item.name )
+                existingPosts.push( item )
                 return
               }
 
@@ -125,7 +125,7 @@ export default () => {
                 <br /><ul>{ invalidPostList }</ul>
               </>
             }
-            <AlreadyExistsNote names={ existingPosts } />
+            <AlreadyExistsNote items={ existingPosts } />
           </>
         )
       } )
@@ -137,7 +137,7 @@ export default () => {
           <>
             { __( 'The selected items were not able to be imported due to these post types not being registered on this site: ' ) }
             <br /><ul>{ invalidPostList }</ul>
-            <AlreadyExistsNote names={ existingPosts } />
+            <AlreadyExistsNote items={ existingPosts } />
           </>
         )
       } )
@@ -148,7 +148,7 @@ export default () => {
         content: (
           <>
             { __( 'Nothing was imported.' ) }
-            <AlreadyExistsNote names={ existingPosts } />
+            <AlreadyExistsNote items={ existingPosts } />
           </>
         )
       } )

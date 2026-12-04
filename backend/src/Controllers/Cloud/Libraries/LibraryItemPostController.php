@@ -192,10 +192,21 @@ class LibraryItemPostController extends ControllerAbstract {
 			)
 		);
 
+		$response = null;
+
 		if ( $meta ) {
 			$request->set_param( 'id', $meta->post_id );
 			$response = $this->sync_from_library( $request );
-		} else {
+		}
+
+		$is_stale_copy = $response && isset( $response->data['error_code'] ) && 'post_type_mismatch' === $response->data['error_code'];
+
+		// A preview copy made before the item changed post type cannot be reused.
+		if ( $is_stale_copy ) {
+			wp_delete_post( $meta->post_id, true );
+		}
+
+		if ( ! $meta || $is_stale_copy ) {
 			$response = $this->import_library_post( $request, true );
 		}
 
@@ -457,11 +468,21 @@ class LibraryItemPostController extends ControllerAbstract {
 			);
 		}
 
-		$client = new CloudClient;
-		$item = $client->libraries->get_item( $item->id );
+		$item = $this->get_library_item( $item->id );
 		$post_data = $item->data->post;
 		$meta_data = $item->data->meta;
 		$term_data = $item->data->terms;
+
+		// The item's content and meta only make sense on a post of its own type.
+		if ( get_post_type( $post_id ) !== $post_data->post_type ) {
+			return rest_ensure_response(
+				[
+					'error'      => true,
+					'error_code' => 'post_type_mismatch',
+					'post_type'  => $post_data->post_type,
+				]
+			);
+		}
 
 		$updated = wp_update_post(
 			[
