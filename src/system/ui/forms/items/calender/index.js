@@ -4,7 +4,7 @@ import { DateTimePicker, Dropdown } from '@wordpress/components'
 import { getSettings, getDate, dateI18n } from '@wordpress/date'
 import './style.scss'
 
-// The value is a site-local datetime with no offset (2025-09-25T17:30:00), the same shape DateTimePicker reads and returns.
+// The value is a site-local datetime with no offset, as DateTimePicker reads and returns it.
 export const CalenderItem = ( {
 	value,
 	onChange = () => {},
@@ -19,10 +19,13 @@ export const CalenderItem = ( {
 			.join( '' ) // Reverse the string and test for "a" not followed by a slash
 	)
 
-	// getDate() reads the value in the site's timezone, so the label doesn't shift by the browser's offset.
+	// getDate() reads the value in the site's timezone, not the browser's.
 	const label = dateI18n( settings.formats.datetime, getDate( value ) )
 
-	// A WP Dropdown renders the picker outside the .fluid root, so FLUID's global button and input styles don't reach it.
+	// The second argument keeps the date where FL.Assistant.ui callers got it before.
+	const handleChange = date => onChange( date, date )
+
+	// A WP Dropdown renders outside the .fluid root, beyond FLUID's global button and input styles.
 	return (
 		<Dropdown
 			className="fl-asst-calendar"
@@ -34,7 +37,7 @@ export const CalenderItem = ( {
 			renderContent={ () => (
 				<DateTimePicker
 					currentDate={ value }
-					onChange={ onChange }
+					onChange={ handleChange }
 					is12Hour={ is12HourTime }
 				/>
 			) }

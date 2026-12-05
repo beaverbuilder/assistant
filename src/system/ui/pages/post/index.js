@@ -199,6 +199,8 @@ export const Post = ( { location, match, history, CloudUI } ) => {
 							id: 'post_password',
 							isVisible: passwordVisible
 						},
+
+						// The key matches the REST field and the id matches wp_update_post().
 						postDate: {
 							label: __( 'Publish Date' ),
 							labelPlacement: 'beside',

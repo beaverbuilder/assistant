@@ -359,6 +359,14 @@ class PostsController extends ControllerAbstract {
 		switch ( $action ) {
 			case 'data':
 				$data = (array) $request->get_param( 'data' );
+				// Resolve the date before any writes, so an unparseable one saves nothing.
+				if ( isset( $data['post_date'] ) ) {
+					$date_fields = $this->get_post_date_fields( sanitize_text_field( $data['post_date'] ) );
+					if ( ! $date_fields ) {
+						return rest_ensure_response( [ 'error' => true ] );
+					}
+					$data = array_merge( $data, $date_fields );
+				}
 				if ( isset( $data['meta'] ) ) {
 					$this->update_post_meta( $id, $data['meta'] );
 					unset( $data['meta'] );
@@ -375,17 +383,6 @@ class PostsController extends ControllerAbstract {
 					}
 
 					unset( $data['thumbnail'] );
-				}
-				if ( isset( $data['post_date'] ) ) {
-					$date_fields = $this->get_post_date_fields( sanitize_text_field( $data['post_date'] ) );
-					if ( ! $date_fields ) {
-						return rest_ensure_response(
-							[
-								'error' => true,
-							]
-						);
-					}
-					$data = array_merge( $data, $date_fields );
 				}
 				wp_update_post(
 					array_merge(

@@ -7,7 +7,7 @@
 	padding: 16px;
 }
 
-// WP measures the popover against <body>, which sits below the admin bar's html margin on the front end, so anchor the container at the page origin instead.
+// WP measures the popover from <body>, which the admin bar's html margin pushes down on the front end.
 .components-popover__fallback-container:has( > .fl-asst-calendar-popover ) {
 	position: absolute;
 	top: 0;

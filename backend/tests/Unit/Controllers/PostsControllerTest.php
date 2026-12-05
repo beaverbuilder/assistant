@@ -17,11 +17,11 @@ class PostsControllerTest extends ControllerTestCase {
 		$this->assertIsPager( $data );
 	}
 
-	private function update_post_date( $post_id, $post_date ) {
+	private function update_post_date( $post_id, $post_date, $data = [] ) {
 		wp_set_current_user( 1 );
 		$request = new \WP_REST_Request( 'POST', '/fl-assistant/v1/posts/' . $post_id );
 		$request->set_param( 'action', 'data' );
-		$request->set_param( 'data', [ 'post_date' => $post_date ] );
+		$request->set_param( 'data', array_merge( $data, [ 'post_date' => $post_date ] ) );
 
 		return $this->server->dispatch( $request )->get_data();
 	}
@@ -57,16 +57,20 @@ class PostsControllerTest extends ControllerTestCase {
 		);
 
 		$this->update_post_date( $post_id, '2020-01-02T03:04:05' );
+		$post = get_post( $post_id );
 
-		$this->assertSame( '2020-01-02 03:04:05', get_post( $post_id )->post_date );
+		$this->assertSame( '2020-01-02 03:04:05', $post->post_date );
+		$this->assertSame( '2020-01-02 03:04:05', $post->post_date_gmt );
+		$this->assertSame( 'draft', $post->post_status );
 	}
 
 	public function test_update_post_rejects_an_invalid_date() {
 		$post_id = self::factory()->post->create( [ 'post_date' => '2020-06-01 12:00:00' ] );
 
-		$data = $this->update_post_date( $post_id, 'September 25, 2025' );
+		$data = $this->update_post_date( $post_id, 'September 25, 2025', [ 'meta' => [ 'fl_asst_test' => 'saved' ] ] );
 
 		$this->assertTrue( $data['error'] );
 		$this->assertSame( '2020-06-01 12:00:00', get_post( $post_id )->post_date );
+		$this->assertSame( '', get_post_meta( $post_id, 'fl_asst_test', true ) );
 	}
 }
