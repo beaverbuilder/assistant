@@ -93,6 +93,7 @@ class PostTransformer {
 			'commentsAllowed'    => 'open' === $post->comment_status ? true : false,
 			'excerpt'            => $post->post_excerpt,
 			'date'               => $date,
+			'postDate'           => mysql2date( 'Y-m-d\TH:i:s', $post->post_date, false ),
 			'editUrl'            => $this->get_edit_post_link( $post ),
 			'previewUrl'         => PreviewHelper::get_post_preview_url( $post ),
 			'id'                 => $post->ID,

@@ -359,6 +359,14 @@ class PostsController extends ControllerAbstract {
 		switch ( $action ) {
 			case 'data':
 				$data = (array) $request->get_param( 'data' );
+				// Resolve the date before any writes, so an unparseable one saves nothing.
+				if ( isset( $data['post_date'] ) ) {
+					$date_fields = $this->get_post_date_fields( sanitize_text_field( $data['post_date'] ) );
+					if ( ! $date_fields ) {
+						return rest_ensure_response( [ 'error' => true ] );
+					}
+					$data = array_merge( $data, $date_fields );
+				}
 				if ( isset( $data['meta'] ) ) {
 					$this->update_post_meta( $id, $data['meta'] );
 					unset( $data['meta'] );
@@ -414,6 +422,27 @@ class PostsController extends ControllerAbstract {
 				'post'    => $updated_post ? $this->transform( $updated_post ) : null,
 			]
 		);
+	}
+
+	/**
+	 * Resolves a site-local datetime into the date fields wp_update_post() needs to save it.
+	 *
+	 * @param string $post_date Site-local datetime, e.g. 2025-09-25T17:30:00.
+	 * @return array|null The post_date, post_date_gmt and edit_date fields, or null when the date can't be parsed.
+	 */
+	protected function get_post_date_fields( string $post_date ): ?array {
+		$dates = rest_get_date_with_gmt( $post_date );
+
+		if ( ! $dates ) {
+			return null;
+		}
+
+		// wp_update_post() keeps the stored GMT date unless one is passed, and resets a draft's date without edit_date.
+		return [
+			'post_date'     => $dates[0],
+			'post_date_gmt' => $dates[1],
+			'edit_date'     => true,
+		];
 	}
 
 	/**

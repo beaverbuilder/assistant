@@ -1,17 +1,15 @@
-import React, { useState, useEffect } from 'react'
-import { Button, Menu } from 'ui'
-import { DateTimePicker } from '@wordpress/components'
-import { __experimentalGetSettings, dateI18n } from '@wordpress/date'
+import React from 'react'
+import { Button } from 'ui'
+import { DateTimePicker, Dropdown } from '@wordpress/components'
+import { getSettings, getDate, dateI18n } from '@wordpress/date'
 import './style.scss'
 
+// The value is a site-local datetime with no offset, as DateTimePicker reads and returns it.
 export const CalenderItem = ( {
 	value,
 	onChange = () => {},
 } ) => {
-	const [ isMenuShowing, setIsMenuShowing ] = useState( false )
-	const unixTime = Date.parse( value )
-	const [ startDate, setStartDate ] = useState( unixTime )
-	const settings = __experimentalGetSettings()
+	const settings = getSettings()
 	const is12HourTime = /a(?!\\)/i.test(
 		settings.formats.time
 			.toLowerCase() // Test only the lower case a
@@ -21,34 +19,28 @@ export const CalenderItem = ( {
 			.join( '' ) // Reverse the string and test for "a" not followed by a slash
 	)
 
-	// Listen for prop change (like when form changes get discarded)
-	useEffect( () => setStartDate( value ), [ value ] )
+	// getDate() reads the value in the site's timezone, not the browser's.
+	const label = dateI18n( settings.formats.datetime, getDate( value ) )
 
-	const label = dateI18n( settings.formats.datetime, startDate )
+	// The second argument keeps the date where FL.Assistant.ui callers got it before.
+	const handleChange = date => onChange( date, date )
 
-	const MenuContent = () => {
-		return (
-			<DateTimePicker
-				currentDate={ startDate }
-				onChange={ date => {
-					setIsMenuShowing( false )
-					onChange( setStartDate( date ), date )
-				} }
-				is12Hour={ is12HourTime }
-			/>
-		)
-	}
-
+	// A WP Dropdown renders outside the .fluid root, beyond FLUID's global button and input styles.
 	return (
-		<Menu
-			content={ <MenuContent /> }
-			isShowing={ isMenuShowing }
-			onOutsideClick={ () => setIsMenuShowing( false ) }
-			className="fl-asst-calendar-menu"
-		>
-			<Button
-				onClick={ () => setIsMenuShowing( ! isMenuShowing ) }
-			>{label}</Button>
-		</Menu>
+		<Dropdown
+			className="fl-asst-calendar"
+			contentClassName="fl-asst-calendar-popover"
+			popoverProps={ { placement: 'bottom-end' } }
+			renderToggle={ ( { isOpen, onToggle } ) => (
+				<Button onClick={ onToggle } aria-expanded={ isOpen }>{label}</Button>
+			) }
+			renderContent={ () => (
+				<DateTimePicker
+					currentDate={ value }
+					onChange={ handleChange }
+					is12Hour={ is12HourTime }
+				/>
+			) }
+		/>
 	)
 }

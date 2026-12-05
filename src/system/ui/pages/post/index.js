@@ -199,12 +199,13 @@ export const Post = ( { location, match, history, CloudUI } ) => {
 							id: 'post_password',
 							isVisible: passwordVisible
 						},
-						date: {
+
+						// The key matches the REST field and the id matches wp_update_post().
+						postDate: {
 							label: __( 'Publish Date' ),
 							labelPlacement: 'beside',
 							component: 'calender',
-							id: 'publish_date',
-							value: item.date
+							id: 'post_date'
 						},
 						post_author: {
 							label: __( 'Author' ),
@@ -428,6 +429,10 @@ export const Post = ( { location, match, history, CloudUI } ) => {
 			} else {
 				setCurrentHistoryState( { item: data.post } )
 				setValue( 'url', data.post.url, true )
+
+				// WordPress switches between published and scheduled from the saved date.
+				setValue( 'status', data.post.status, true )
+				setValue( 'postDate', data.post.postDate, true )
 
 				createNotice( {
 					id: 'publish-success',
