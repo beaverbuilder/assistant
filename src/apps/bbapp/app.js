@@ -45,7 +45,12 @@ const Main = ( { baseURL } ) => {
 					const [ teamsRes, librariesRes, foldersRes ] = await Promise.all( [
 						cloud.teams.getAll(),
 						cloud.libraries.getAllSortedByOwner(),
-						cloud.libraries.getFolders().catch( () => ( { data: { user: [], team: {} } } ) ),
+						cloud.libraries.getFolders().catch( error => {
+
+							// Libraries still load without folders; they render as unsorted.
+							console.error( 'Library folders failed to load.', error )
+							return { data: { user: [], team: {} } }
+						} ),
 					] )
 					setTeams( teamsRes.data )
 					setLibraries( librariesRes )
