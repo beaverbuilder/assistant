@@ -99,6 +99,8 @@ const Main = ( { baseURL } ) => {
 						preloadedLib={ libraries }
 						preloadedTeams={ teams }
 						preloadedFolders={ folders }
+						setPreloadedLib={ setLibraries }
+						setPreloadedFolders={ setFolders }
 						isLoadingLibraries={ isLoadingLibraries }
 					/>
 				}

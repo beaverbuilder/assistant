@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import { __ } from '@wordpress/i18n'
 import { LibraryNav, formatItem, formatSection } from '@beaverbuilder/cloud-ui'
 import { Page, Button, Icon } from 'assistant/ui'
@@ -6,81 +6,69 @@ import { useAppState, useSystemState } from 'assistant/data'
 import Actions from './actions'
 import { useFolderHandlers } from './use-folder-handlers'
 
+const CreateFolderButton = ( { onCreate } ) => (
+	<Button
+		appearance="transparent"
+		size="sm"
+		title={ __( 'Create folder' ) }
+		style={ { marginRight: 'var(--fluid-sm-space)' } }
+		onClick={ e => {
+			e.preventDefault()
+			e.stopPropagation()
+			onCreate()
+		} }
+	>
+		<Icon.FolderPlus />
+	</Button>
+)
+
+const getFolderProps = ( folderHandlers, canEdit, teamId = null ) => ( {
+	canManageFolders: canEdit,
+	canMoveLibrariesToFolder: canEdit,
+	headerAccessory: canEdit ? (
+		<CreateFolderButton onCreate={ () => folderHandlers.createFolder( teamId ) } />
+	) : null,
+	onRenameFolder: folderHandlers.renameFolder,
+	onDeleteFolder: folderHandlers.deleteFolder,
+	onMoveLibraryToFolder: folderHandlers.moveLibraryToFolder,
+} )
+
+const getItems = ( libraries, type = 'user', id = null ) => {
+	const items = id ? libraries[ type ][ id ] : libraries[ type ]
+	if ( ! items ) {
+		return []
+	}
+	return items.map( formatItem )
+}
+
+const getFolders = ( folders, type = 'user', id = null ) => {
+	const source = id ? folders?.[ type ]?.[ id ] : folders?.[ type ]
+	return source || []
+}
+
+const getTeamSections = ( teams = [], libraries, folders, folderHandlers ) => {
+	return teams.map( section => ( {
+		...formatSection( section ),
+		items: getItems( libraries, 'team', section.id ),
+		folders: getFolders( folders, 'team', section.id ),
+		canCreateLibraries: section.permissions.edit_libraries,
+		...getFolderProps( folderHandlers, section.permissions.edit_libraries, section.id ),
+	} ) )
+}
+
 const getSections = ( user, teams, libraries, folders, folderHandlers ) => {
+	const communityLibs = getItems( libraries, 'access' )
 
-	const getItems = ( type = 'user', id = null ) => {
-		const items = id ? libraries[ type ][ id ] : libraries[ type ]
-		if ( ! items ) {
-			return []
-		}
-		return items.map( formatItem )
-	}
-
-	const getFolders = ( type = 'user', id = null ) => {
-		const source = id ? folders?.[ type ]?.[ id ] : folders?.[ type ]
-		return source || []
-	}
-
-	const getTeamSections = ( teams = [] ) => {
-		return teams.map( section => ( {
-			...formatSection( section ),
-			items: getItems( 'team', section.id ),
-			folders: getFolders( 'team', section.id ),
-			canCreateLibraries: section.permissions.edit_libraries,
-			canManageFolders: section.permissions.edit_libraries,
-			headerAccessory: section.permissions.edit_libraries ? (
-				<Button
-					appearance="transparent"
-					size="sm"
-					title={ __( 'Create folder' ) }
-					style={ { marginRight: 'var(--fluid-sm-space)' } }
-					onClick={ e => {
-						e.preventDefault()
-						e.stopPropagation()
-						folderHandlers.createFolder( section.id )
-					} }
-				>
-					<Icon.FolderPlus />
-				</Button>
-			) : null,
-			onRenameFolder: folder => folderHandlers.renameFolder( folder ),
-			onDeleteFolder: folder => folderHandlers.deleteFolder( folder ),
-			canMoveLibrariesToFolder: section.permissions.edit_libraries,
-			onMoveLibraryToFolder: folderHandlers.moveLibraryToFolder,
-		} ) )
-	}
-
-	const communityLibs = getItems( 'access' )
-
-	const sections = [
+	return [
 		{
 			key: 'user',
 			label: user ? user.name : '',
 			avatar: user?.avatar ? user.avatar.sizes.thumb.url : user?.gravatar?.md,
 			to: '/libraries/user',
-			items: getItems(),
-			folders: getFolders( 'user' ),
+			items: getItems( libraries ),
+			folders: getFolders( folders ),
 			canCreateLibraries: true,
-			canManageFolders: true,
-			headerAccessory: (
-				<Button
-					appearance="transparent"
-					size="sm"
-					title={ __( 'Create folder' ) }
-					style={ { marginRight: 'var(--fluid-sm-space)' } }
-					onClick={ e => {
-						e.preventDefault()
-						e.stopPropagation()
-						folderHandlers.createFolder()
-					} }
-				>
-					<Icon.FolderPlus />
-				</Button>
-			),
-			onRenameFolder: folder => folderHandlers.renameFolder( folder ),
-			onDeleteFolder: folder => folderHandlers.deleteFolder( folder ),
-			canMoveLibrariesToFolder: true,
-			onMoveLibraryToFolder: folderHandlers.moveLibraryToFolder,
+			...getFolderProps( folderHandlers, true ),
 		},
 		{
 			key: 'shared',
@@ -88,7 +76,7 @@ const getSections = ( user, teams, libraries, folders, folderHandlers ) => {
 			avatar: <Icon.Shared />,
 			to: '/libraries/shared',
 			isEnabled: !! libraries?.shared?.length,
-			items: getItems( 'shared' ),
+			items: getItems( libraries, 'shared' ),
 			canCreateLibraries: false,
 		},
 		{
@@ -99,58 +87,31 @@ const getSections = ( user, teams, libraries, folders, folderHandlers ) => {
 			items: communityLibs,
 			canCreateLibraries: false,
 		},
-		...getTeamSections( teams )
+		...getTeamSections( teams, libraries, folders, folderHandlers )
 	]
-
-	return sections
 }
 
+// The Beaver Builder cloud panel passes its own data and setters; the Libraries app reads the store.
 export default ( {
 	preloadedLib = false,
 	preloadedTeams = false,
 	preloadedFolders = false,
+	setPreloadedLib,
+	setPreloadedFolders,
 	isLoadingLibraries: preloadedLoading = false,
 } ) => {
 	const { cloudUser } = useSystemState()
-	const {
-		libraries: storeLibraries,
-		teams: storeTeams,
-		folders: storeFolders,
-		isLoadingLibraries: storeLoading,
-	} = useAppState( 'libraries' )
-
+	const store = useAppState( 'libraries' )
 	const isPreloaded = !! preloadedLib
-	const [ libraries, setLibraries ] = useState( preloadedLib || null )
-	const [ teams, setTeams ] = useState( preloadedTeams || null )
-	const [ folders, setFolders ] = useState( preloadedFolders || { user: [], team: {} } )
-
-	useEffect( () => {
-		if ( preloadedLib ) {
-			setLibraries( preloadedLib )
-		}
-	}, [ preloadedLib ] )
-
-	useEffect( () => {
-		if ( preloadedTeams ) {
-			setTeams( preloadedTeams )
-		}
-	}, [ preloadedTeams ] )
-
-	useEffect( () => {
-		if ( preloadedFolders ) {
-			setFolders( preloadedFolders )
-		}
-	}, [ preloadedFolders ] )
-
-	const librariesData = isPreloaded ? libraries : storeLibraries
-	const teamsData = isPreloaded ? teams : storeTeams
-	const foldersData = isPreloaded ? folders : storeFolders
-	const isLoadingLibraries = isPreloaded ? preloadedLoading : storeLoading
+	const libraries = isPreloaded ? preloadedLib : store.libraries
+	const teams = isPreloaded ? preloadedTeams : store.teams
+	const folders = isPreloaded ? preloadedFolders : store.folders
+	const isLoadingLibraries = isPreloaded ? preloadedLoading : store.isLoadingLibraries
 
 	const folderHandlers = useFolderHandlers( {
-		libraries: librariesData,
-		setLibraries,
-		setFolders,
+		libraries,
+		setLibraries: setPreloadedLib,
+		setFolders: setPreloadedFolders,
 		isPreloaded,
 	} )
 
@@ -164,7 +125,7 @@ export default ( {
 			padY={ false }
 		>
 			<LibraryNav
-				sections={ getSections( cloudUser, teamsData, librariesData, foldersData, folderHandlers ) }
+				sections={ getSections( cloudUser, teams, libraries, folders, folderHandlers ) }
 				isLoading={ isLoadingLibraries }
 				linkSectionHeaders={ false }
 				displayItemsAs="grid"
