@@ -18,9 +18,10 @@ const useAdminBarHeight = () => {
 	const isMobile = useMediaLayout( { maxWidth: 600 } )
 	const { application } = Env.use()
 
-	// Beaver builder
+	// Beaver Builder: its 3.0 editor (.fl-ui3-editor) lets the frame run the whole height, over its
+	// bar. Before 3.0, the frame sits under its 44px toolbar.
 	if ( 'beaver-builder' === application ) {
-		return 44
+		return document.querySelector( '.fl-ui3-editor' ) ? 0 : 44
 	}
 
 	// Gutenberg

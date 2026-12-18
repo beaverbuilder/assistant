@@ -59,7 +59,7 @@ const renderAssistant = () => {
  */
 const renderAssistantBBPanelIFrameUI = () => {
 
-	const { registerPanel, togglePanel } = FL.Builder
+	const { registerPanel } = FL.Builder
 
 	registerPanel( 'assistant', {
 		wrapClassName: 'fl-asst',
@@ -79,10 +79,28 @@ const renderAssistantBBPanelIFrameUI = () => {
 		onUnMount: unmountAssistant
 	} )
 
-	// Setup Trigger Button
+	// Setup Trigger Button, once: the layout iframe loads again after publishing, and the button stays.
 	const button = document.querySelector( '.fl-builder-fl-assistant-button' )
-	if ( button ) {
-		button.addEventListener( 'click', () => togglePanel( 'assistant' ) )
+	if ( button && ! button.dataset.flAsstBound ) {
+		button.dataset.flAsstBound = 'true'
+		button.addEventListener( 'click', () => FL.Builder.togglePanel( 'assistant' ) )
+	}
+}
+
+/**
+ * Runs `fn` once Beaver Builder's editor in the layout iframe has shared FL.Builder with this
+ * page, which it does as it sets up. The iframe's load event can come before that.
+ */
+const whenBuilderShared = ( frame, fn ) => {
+	const inner = frame.contentWindow
+	if ( ! inner.FLBuilder ) {
+		return
+	}
+	const isShared = window.FL && inner.FL && window.FL.Builder === inner.FL.Builder
+	if ( isShared ) {
+		fn()
+	} else {
+		inner.FLBuilder.addHook( 'didInitUI', fn )
 	}
 }
 
@@ -128,7 +146,7 @@ const renderAssistantBBPanel = () => {
 const builderFrame = document.getElementById( 'fl-builder-ui-iframe' )
 
 if ( builderFrame ) {
-	builderFrame.addEventListener( 'load', renderAssistantBBPanelIFrameUI )
+	builderFrame.addEventListener( 'load', () => whenBuilderShared( builderFrame, renderAssistantBBPanelIFrameUI ) )
 } else if ( 'FLBuilder' in window ) {
 	FLBuilder.addHook( 'didInitUI', renderAssistantBBPanel )
 } else {

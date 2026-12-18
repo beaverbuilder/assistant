@@ -89,6 +89,9 @@ const Frame = ( { children, isHidden = false, className, ...rest } ) => {
 	// Below 600px the admin bar jumps to absolute positioning / starts scrolling with the page.
 	const isMobile = useMedia( { maxWidth: 600 } )
 
+	// We usually want to be under the admin bar menus; in Beaver Builder, over its bar.
+	const zIndex = isMobile || isBeaverBuilder ? 999999 : 9999
+
 	// Handle mount and unmount
 	useEffect( () => {
 		const html = document.documentElement
@@ -182,7 +185,7 @@ const Frame = ( { children, isHidden = false, className, ...rest } ) => {
 
 	return (
 		<_Frame.Context.Provider value={ context }>
-			{ false !== dragArea && <DropIndicator left={ getLeft( dragArea, 60, insets ) } /> }
+			{ false !== dragArea && <DropIndicator left={ getLeft( dragArea, 60, insets ) } zIndex={ zIndex } /> }
 			<motion.div
 				className={ classes }
 
@@ -208,7 +211,7 @@ const Frame = ( { children, isHidden = false, className, ...rest } ) => {
 					overflow: 'auto',
 					boxSizing: 'border-box',
 					background: 'var(--fluid-background)',
-					zIndex: isMobile || isBeaverBuilder ? 999999 : 9999, /* we usually want to be under the admin bar menus */
+					zIndex,
 					display: 'flex',
 					flexDirection: 'column',
 					pointerEvents: isHidden ? 'none' : null,
@@ -355,7 +358,8 @@ const GrabBar = () => (
 	</div>
 )
 
-const DropIndicator = ( { left, ...rest } ) => (
+// The frame's own layer, drawn before it: under the frame and over everything else.
+const DropIndicator = ( { left, zIndex, ...rest } ) => (
 	<div
 		style={ {
 			position: 'fixed',
@@ -364,7 +368,7 @@ const DropIndicator = ( { left, ...rest } ) => (
 			left,
 			width: 60,
 			background: 'var(--fluid-blue)',
-			zIndex: 9998 /* Just below the frame */
+			zIndex,
 		} }
 		{ ...rest }
 	/>
